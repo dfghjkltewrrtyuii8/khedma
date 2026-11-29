@@ -3,7 +3,8 @@
   "version": "1.0.0",
   "description": "Local Pump.fun coin launcher",
   "scripts": {
-    "launch": "node launch.mjs"
+    "launch": "node launch.mjs",
+    "narratives": "node narratives.mjs"
   },
   "repository": {
     "type": "git",

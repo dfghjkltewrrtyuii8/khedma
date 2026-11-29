@@ -275,25 +275,33 @@ async function buildInstructions({ options, sdk, global, wallet, mint, uri }) {
   return { instructions, tokens };
 }
 
-async function buildTransaction({ connection, wallet, mint, instructions, options, blockhash, units }) {
+// Signs the launch transaction. `units` null leaves out the compute-budget
+// instructions (and with them the priority fee) to save about 50 bytes.
+function buildTransaction({ wallet, mint, instructions, options, blockhash, units }) {
+  const budget =
+    units === null
+      ? []
+      : [
+          ComputeBudgetProgram.setComputeUnitLimit({ units }),
+          ComputeBudgetProgram.setComputeUnitPrice({ microLamports: options.priorityFee }),
+        ];
   const message = new TransactionMessage({
     payerKey: wallet.publicKey,
     recentBlockhash: blockhash,
-    instructions: [
-      ComputeBudgetProgram.setComputeUnitLimit({ units }),
-      ComputeBudgetProgram.setComputeUnitPrice({ microLamports: options.priorityFee }),
-      ...instructions,
-    ],
+    instructions: [...budget, ...instructions],
   }).compileToV0Message();
   const transaction = new VersionedTransaction(message);
   transaction.sign([wallet, mint]);
-  const size = transaction.serialize().length;
-  if (size > MAX_TX_BYTES) {
-    throw new Error(
-      `Transaction is ${size} bytes; the limit is ${MAX_TX_BYTES}. Shorten the name or ticker.`,
-    );
-  }
   return transaction;
+}
+
+// web3.js throws when a transaction is over the size limit.
+function fits(transaction) {
+  try {
+    return transaction.serialize().length <= MAX_TX_BYTES;
+  } catch {
+    return false;
+  }
 }
 
 function sol(lamports) {
@@ -317,6 +325,18 @@ async function main() {
   }
   if (options.mayhem && !global.mayhemModeEnabled) {
     fail("Mayhem mode is currently switched off on Pump.fun.");
+  }
+
+  // Rent and fees for the launch come to roughly 0.02 SOL.
+  const needed = options.buyLamports
+    .mul(new BN(Math.round((100 + options.slippage) * 100)))
+    .div(new BN(10_000))
+    .add(new BN(0.02 * LAMPORTS_PER_SOL));
+  if (new BN(balance).lt(needed)) {
+    fail(
+      `Wallet ${wallet.publicKey.toBase58()} holds ${sol(balance)} SOL; ` +
+        `this launch needs about ${sol(needed)} SOL. Nothing was sent.`,
+    );
   }
 
   const mint = Keypair.generate();
@@ -361,15 +381,30 @@ Mint         ${mint.publicKey.toBase58()}
   // Simulate first: catches program errors before any SOL is spent and
   // measures the compute units the real transaction needs.
   let { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
-  const probe = await buildTransaction({
-    connection, wallet, mint, instructions, options, blockhash, units: 1_400_000,
-  });
+  const base = { wallet, mint, instructions, options };
+  let probe = buildTransaction({ ...base, blockhash, units: 1_400_000 });
+  // Launch + first buy fills the whole transaction. If it does not fit with a
+  // priority fee, send it without one rather than splitting the buy off into
+  // a second transaction that others could get in front of.
+  const usePriorityFee = fits(probe);
+  if (!usePriorityFee) {
+    probe = buildTransaction({ ...base, blockhash, units: null });
+    if (!fits(probe)) {
+      fail("The transaction is over Solana's size limit. Shorten the name or ticker.");
+    }
+    console.log(
+      "Note: launch + first buy is too large to also carry a priority fee, so it is sent\n" +
+        "without one. It can land more slowly when the network is busy.",
+    );
+  }
   const simulation = await connection.simulateTransaction(probe, { commitment: "confirmed" });
   if (simulation.value.err) {
     console.error((simulation.value.logs ?? []).slice(-12).join("\n"));
     fail(`Simulation failed: ${JSON.stringify(simulation.value.err)}. Nothing was sent.`);
   }
-  const units = Math.min(1_400_000, Math.ceil((simulation.value.unitsConsumed ?? 400_000) * 1.2));
+  const units = usePriorityFee
+    ? Math.min(1_400_000, Math.ceil((simulation.value.unitsConsumed ?? 400_000) * 1.2))
+    : null;
   console.log(`Simulation passed (${simulation.value.unitsConsumed} compute units).`);
 
   if (options.dryRun) {
@@ -388,9 +423,7 @@ Mint         ${mint.publicKey.toBase58()}
     ({ blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed"));
   }
 
-  const transaction = await buildTransaction({
-    connection, wallet, mint, instructions, options, blockhash, units,
-  });
+  const transaction = buildTransaction({ ...base, blockhash, units });
   const signature = await connection.sendRawTransaction(transaction.serialize(), {
     skipPreflight: true, // already simulated above
     maxRetries: 5,
