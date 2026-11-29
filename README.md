@@ -1,6 +1,7 @@
 # Pump.fun coin launcher
 
-Two command-line scripts: `narratives.mjs` finds what is trending, and
+Three command-line scripts: `narratives.mjs` finds what is trending,
+`auto.mjs` launches coins for those narratives on a loop, and
 `launch.mjs` creates a coin on Pump.fun from your own machine and prints its
 mint address and coin page link. On Pump.fun, creating the coin is
 the launch: it is tradable as soon as the transaction confirms.
@@ -71,6 +72,38 @@ warns and carries on with the other sources.
 Themes are found by matching words, so expect some noise, and "none seen"
 only means no coin in these lists matches a topic. X (Twitter) is not a source:
 its API is paid.
+
+## Auto-launcher
+
+`auto.mjs` runs constantly. Every cycle it reads the narratives, has Claude
+write an original coin for one unused theme, generates a logo, and launches it
+with `launch.mjs`. It keeps going until you press Ctrl+C.
+
+Add two keys to `.env` first: `ANTHROPIC_API_KEY` and `OPENAI_API_KEY`.
+
+```sh
+node auto.mjs --dry-run --once   # one full cycle, nothing launched
+node auto.mjs --dry-run          # loop without launching
+node auto.mjs                    # live: real coins, real SOL
+node auto.mjs --interval 10 --max-per-day 20
+```
+
+- **Pace:** one coin per cycle, a cycle every 30 minutes by default
+  (`--interval`). There is no daily cap unless you set `--max-per-day`.
+- **No repeats:** each theme is used once. Launches are recorded in
+  `state/launched.json`, and logos are kept in `state/images/`.
+- **Cost:** each launch spends about 0.006 SOL. Each cycle also spends API
+  credit for one Claude call and one image, including cycles where the launch
+  fails.
+- **Stops by itself** when the wallet is too low to launch, or after three
+  failed cycles in a row.
+- **What it will not write:** Claude is told to make each coin original: no
+  copying an existing coin's name or ticker, no real people, no brands or
+  copyrighted characters, no claims of being official, no talk of profit. The
+  script also rejects any name or ticker that matches a trending coin. Many
+  trending themes are brands or people, so some cycles are skipped.
+
+The wallet key is still read only by `launch.mjs`; `auto.mjs` never loads it.
 
 ## Fee options
 

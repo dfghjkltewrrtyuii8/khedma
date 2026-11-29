@@ -7,6 +7,7 @@
 //
 // Run `node narratives.mjs --help` for the options.
 
+import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import process from "node:process";
 
@@ -280,9 +281,29 @@ function table(headers, rows) {
   return [line(headers), line(widths.map((width) => "-".repeat(width))), ...rows.map(line)].join("\n");
 }
 
-function clip(text, length) {
+export function clip(text, length) {
   const flat = String(text).replace(/\s+/g, " ").trim();
   return flat.length > length ? `${flat.slice(0, length - 1)}…` : flat;
+}
+
+// Reads every source and returns the coins, shared themes and outside trends.
+export async function collect({ geo = "US", minVolume = 5000 } = {}) {
+  const warnings = [];
+  const [gecko, dex, trends] = await Promise.all([
+    fetchGeckoTrending(warnings),
+    fetchDexScreener(warnings),
+    fetchGoogleTrends(geo, warnings),
+  ]);
+  const coins = mergeCoins([gecko, dex])
+    .filter((coin) => coin.volume24h >= minVolume)
+    .sort((a, b) => b.volume24h - a.volume24h);
+  return {
+    warnings,
+    coins,
+    trends,
+    narratives: findNarratives(coins),
+    outside: matchTrends(trends, coins),
+  };
 }
 
 async function main() {
@@ -310,18 +331,10 @@ async function main() {
   if (!Number.isInteger(top) || top < 1) throw new Error("--top must be a whole number, 1 or more.");
   if (!Number.isFinite(minVolume) || minVolume < 0) throw new Error("--min-volume must be 0 or more.");
 
-  const warnings = [];
-  const [gecko, dex, trends] = await Promise.all([
-    fetchGeckoTrending(warnings),
-    fetchDexScreener(warnings),
-    fetchGoogleTrends(values.geo, warnings),
-  ]);
-
-  const coins = mergeCoins([gecko, dex])
-    .filter((coin) => coin.volume24h >= minVolume)
-    .sort((a, b) => b.volume24h - a.volume24h);
-  const narratives = findNarratives(coins);
-  const outside = matchTrends(trends, coins);
+  const { warnings, coins, narratives, outside, trends } = await collect({
+    geo: values.geo,
+    minVolume,
+  });
 
   if (values.json) {
     const slim = (coin) => ({ ...coin, description: clip(coin.description, 300) });
@@ -390,7 +403,11 @@ async function main() {
   );
 }
 
-main().catch((error) => {
-  console.error(`Error: ${error.message ?? error}`);
-  process.exit(1);
-});
+// Run the tables only when this file is the script being run, not when
+// auto.mjs imports it.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((error) => {
+    console.error(`Error: ${error.message ?? error}`);
+    process.exit(1);
+  });
+}
