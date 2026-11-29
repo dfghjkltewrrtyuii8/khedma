@@ -327,11 +327,11 @@ async function main() {
     fail("Mayhem mode is currently switched off on Pump.fun.");
   }
 
-  // Rent and fees for the launch come to roughly 0.02 SOL.
+  // Rent and fees for the launch measure about 0.006 SOL; keep a small margin.
   const needed = options.buyLamports
     .mul(new BN(Math.round((100 + options.slippage) * 100)))
     .div(new BN(10_000))
-    .add(new BN(0.02 * LAMPORTS_PER_SOL));
+    .add(new BN(0.01 * LAMPORTS_PER_SOL));
   if (new BN(balance).lt(needed)) {
     fail(
       `Wallet ${wallet.publicKey.toBase58()} holds ${sol(balance)} SOL; ` +

@@ -16,7 +16,7 @@ chmod 600 .env        # macOS / Linux
 ```
 
 Put your wallet's secret key in `.env` as `PRIVATE_KEY` (base58, or a JSON byte
-array). The wallet needs a little SOL: roughly 0.02 for the launch, plus
+array). The wallet needs a little SOL: about 0.01 for the launch, plus
 whatever you spend on a first buy.
 
 The key is read from `.env`, used to sign locally, and never printed, saved
