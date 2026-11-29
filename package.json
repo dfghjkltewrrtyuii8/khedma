@@ -1,0 +1,30 @@
+{
+  "name": "pump-launcher",
+  "version": "1.0.0",
+  "description": "Local Pump.fun coin launcher",
+  "scripts": {
+    "launch": "node launch.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dfghjkltewrrtyuii8/khedma.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/dfghjkltewrrtyuii8/khedma/issues"
+  },
+  "homepage": "https://github.com/dfghjkltewrrtyuii8/khedma#readme",
+  "dependencies": {
+    "@pump-fun/pump-sdk": "4.3.1",
+    "@solana/web3.js": "^1.99.0",
+    "bs58": "^6.0.0",
+    "dotenv": "^18.0.10"
+  },
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  }
+}
