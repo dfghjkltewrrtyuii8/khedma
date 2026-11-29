@@ -64,7 +64,7 @@ Optional:
   --priority-fee <n>     Priority fee in micro-lamports per compute unit (default: 100000)
   --uri <url>            Use an existing metadata URI and skip the image upload
   --dry-run              Build and simulate only: nothing is uploaded or sent
-  --yes                  Skip the confirmation prompt
+  --confirm              Ask before sending (default: send once the simulation passes)
   --env <path>           Env file to read (default: .env)
 
 Env file:
@@ -96,7 +96,7 @@ function parseCli() {
         "priority-fee": { type: "string", default: "100000" },
         uri: { type: "string" },
         "dry-run": { type: "boolean", default: false },
-        yes: { type: "boolean", default: false },
+        confirm: { type: "boolean", default: false },
         env: { type: "string", default: ".env" },
         help: { type: "boolean", short: "h", default: false },
       },
@@ -152,7 +152,7 @@ function parseCli() {
     mayhem: values.mayhem,
     priorityFee,
     dryRun: values["dry-run"],
-    yes: values.yes,
+    confirm: values.confirm,
     envPath: values.env,
   };
 }
@@ -412,7 +412,7 @@ Mint         ${mint.publicKey.toBase58()}
     return;
   }
 
-  if (!options.yes) {
+  if (options.confirm) {
     const prompt = createInterface({ input: process.stdin, output: process.stdout });
     const answer = await prompt.question("Launch this coin on mainnet? Type yes to continue: ");
     prompt.close();

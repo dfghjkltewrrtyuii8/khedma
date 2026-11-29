@@ -38,8 +38,9 @@ node launch.mjs --name "My Coin" --ticker MYC \
   --description "What it is" --image ./logo.png --buy 0.5
 ```
 
-The script shows a summary, simulates the transaction, then asks you to type
-`yes` before sending. `--yes` skips that prompt. `node launch.mjs --help` lists
+The script shows a summary, simulates the transaction, and sends it if the
+simulation passes. There is no prompt: running it without `--dry-run` spends
+real SOL. Add `--confirm` if you want it to ask first. `node launch.mjs --help` lists
 every option.
 
 ## Finding narratives
